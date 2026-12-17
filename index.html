@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iPhone Signing Error Lookup — free, offline-friendly troubleshooting data</title>
+<meta name="description" content="Search common iPhone sideloading and signing errors — Unable to Install App, Unable to Verify App, error codes and more — for likely causes, how to tell them apart, and free fixes.">
+<style>
+  :root { color-scheme: light; --ink: #1c2430; --muted: #64748b; --line: #d8dee6; --surface: #ffffff; --canvas: #f5f7fa; --accent: #265d97; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 0 16px 48px; background: var(--canvas); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; }
+  header.page { padding: 32px 0 8px; }
+  h1 { font-size: clamp(24px, 4vw, 34px); margin: 0 0 8px; }
+  .intro { color: var(--muted); margin: 0 0 8px; }
+  .fine-print { font-size: 13px; color: var(--muted); margin: 0 0 20px; }
+  .lang-switch { display: inline-flex; gap: 0; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-bottom: 20px; }
+  .lang-switch button { border: 0; background: var(--surface); padding: 6px 14px; font: inherit; cursor: pointer; }
+  .lang-switch button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  .search-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  #q { flex: 1 1 260px; min-width: 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: var(--surface); }
+  .count { font-weight: 600; color: var(--muted); margin: 8px 0 16px; }
+  .empty { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 16px; margin-bottom: 24px; }
+  h2.group { font-size: 20px; margin: 28px 0 4px; }
+  .group-desc { color: var(--muted); margin: 0 0 12px; }
+  details.entry { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); margin-bottom: 10px; }
+  details.entry > summary { cursor: pointer; padding: 12px 16px; list-style: none; }
+  details.entry > summary::-webkit-details-marker { display: none; }
+  details.entry > summary strong { display: block; margin-bottom: 2px; }
+  details.entry > summary .symptom { color: var(--muted); font-size: 14px; }
+  details.entry[open] > summary { border-bottom: 1px solid var(--line); }
+  .entry-body { padding: 4px 16px 16px; }
+  .entry-body h3 { font-size: 16px; margin: 14px 0 6px; }
+  .entry-body ol, .entry-body ul { margin: 0 0 10px; padding-left: 22px; }
+  .entry-body li { margin: 2px 0; }
+  .links { font-size: 14px; }
+  .disclosure { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 12px 16px; color: var(--muted); font-size: 14px; margin-top: 28px; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  a { color: var(--accent); }
+  code { background: #eef1f5; border-radius: 4px; padding: 1px 5px; font-size: 0.9em; }
+</style>
+</head>
+<body>
+<main>
+  <header class="page">
+    <h1 id="title"></h1>
+    <p class="intro" id="subtitle"></p>
+    <p class="fine-print" id="dataNote"></p>
+  </header>
+
+  <div class="lang-switch" role="group" aria-label="Language">
+    <button type="button" id="btn-zh" aria-pressed="false">中文</button>
+    <button type="button" id="btn-en" aria-pressed="true">English</button>
+  </div>
+
+  <div class="search-row">
+    <input id="q" type="search" autocomplete="off" aria-label="">
+    <button id="clear" type="button"></button>
+  </div>
+  <p class="search-note" id="searchNote" style="color:var(--muted);font-size:13px;margin:0 0 12px;"></p>
+  <p class="count" id="count" role="status" hidden></p>
+  <div class="empty" id="empty" hidden>
+    <p id="emptyTitle"></p>
+    <p id="emptyHint" style="color:var(--muted);font-size:14px;margin-top:6px;"></p>
+  </div>
+
+  <div id="groups"></div>
+
+  <p class="disclosure" id="disclosure"></p>
+  <footer>
+    <p id="footerNote"></p>
+  </footer>
+</main>
+
+<script src="data/signing-errors.js"></script>
+<script>
+(function () {
+  "use strict";
+  var DATA = window.SIGNING_ERRORS || [];
+  var GROUPS = [
+    { id: "install",  zh: { title: "安装阶段", description: "应用装不上 iPhone：无法安装、无法验证其完整性、工具报安装失败。" }, en: { title: "Install stage", description: "The app never gets onto the iPhone: unable to install, integrity errors, tool-side install failures." } },
+    { id: "launch",   zh: { title: "首次打开验证阶段", description: "应用装上了但打不开：无法验证 App、未受信任的开发者、开发者模式。" }, en: { title: "First launch verification", description: "The app installed but will not open: unable to verify, untrusted developer, Developer Mode." } },
+    { id: "in-use",   zh: { title: "使用中失效", description: "以前能打开的应用突然打不开：证书过期或掉签。" }, en: { title: "Stops working later", description: "Apps that used to open stop working: an expired or revoked certificate." } },
+    { id: "profile",  zh: { title: "证书与描述文件本身", description: "签名工具对 P12、mobileprovision 描述文件、权限（entitlements）、Bundle ID 或登记设备报的错误。" }, en: { title: "Certificate & profile files", description: "Errors the signing tool reports about the P12, the mobileprovision, entitlements, the bundle ID or the registered device." } }
+  ];
+  var SECTIONS = {
+    symptom:        { zh: "错误表现", en: "What you see" },
+    causes:         { zh: "可能原因（按可能性排序）", en: "Possible causes, most likely first" },
+    diagnosis:      { zh: "判断方法", en: "How to tell which cause it is" },
+    freeFix:        { zh: "免费解决方式", en: "Free ways to fix it" },
+    newCertificate: { zh: "什么时候确实需要重新获取证书", en: "When you really do need a new certificate" },
+    verified:       { zh: "已验证的 iOS 版本", en: "Verified iOS versions" },
+    sources:        { zh: "来源", en: "Sources" },
+    relatedHelp:    { zh: "相关帮助文章（ipafuse.com）", en: "Related help articles (ipafuse.com)" }
+  };
+  var COPY = {
+    zh: {
+      title: "iPhone 签名错误查询（开源数据版）",
+      subtitle: "搜索常见的 iPhone 侧载/签名报错——「无法安装 App」「无法验证 App」、错误码等——找到可能原因、判断方法和免费的解决办法。数据与本站帮助中心同源。",
+      dataNote: "每一条都列出来源（能找到的都给 Apple 官方文档）。纯静态页面：所有过滤都在你的浏览器本地完成，没有任何统计或上传。",
+      searchLabel: "按错误提示或错误码搜索",
+      searchPlaceholder: "例如：无法安装 app、0xE800801C、unable to verify",
+      searchNote: "过滤在本地完成，不会发送任何内容。",
+      clear: "清空",
+      count: "共 {count} 条匹配",
+      emptyTitle: "没有匹配的错误条目。",
+      emptyHint: "换个更短的关键词、错误提示的一部分，或错误码试试。",
+      readMore: "展开查看原因、判断方法与免费解决方式",
+      disclosure: "IPAFuse 也提供付费的单设备签名证书；下面的免费路径同样可行，按自己的情况选择即可。",
+      footer: "数据以 MIT 许可发布（见 LICENSE）；整理自 ipafuse.com 的 iOS 签名帮助内容，条目内容不代表 Apple 官方结论。"
+    },
+    en: {
+      title: "iPhone Signing Error Lookup (open-data edition)",
+      subtitle: "Search common iPhone sideloading/signing errors — \"Unable to Install App\", \"Unable to Verify App\", error codes and more — for the likely causes, how to tell them apart, and free fixes. Same data that powers the IPAFuse help center.",
+      dataNote: "Every entry lists its sources (Apple documentation where available). Pure static page: all filtering happens locally in your browser — no analytics, no uploads.",
+      searchLabel: "Search by error message or code",
+      searchPlaceholder: "e.g. unable to install app, 0xE800801C, unable to verify",
+      searchNote: "Filtering happens locally. Nothing is sent anywhere.",
+      clear: "Clear",
+      count: "{count} matching errors",
+      emptyTitle: "No matching error.",
+      emptyHint: "Try a shorter keyword, part of the message, or the error code.",
+      readMore: "Open for causes, diagnosis and free fixes",
+      disclosure: "IPAFuse also sells paid single-device signing certificates. The free paths below work too — choose whichever fits your situation.",
+      footer: "Data published under the MIT license (see LICENSE); compiled from the IPAFuse iOS signing help content. Entries are not official Apple statements."
+    }
+  };
+
+  var lang = (navigator.language || "en").toLowerCase().indexOf("zh") === 0 ? "zh" : "en";
+  var query = "";
+
+  function normalize(value) {
+    return value.toLowerCase().replace(/[\uFF01-\uFF5E]/g, function (ch) {
+      return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+    }).replace(/\u3000/g, " ");
+  }
+  function haystack(entry) {
+    return normalize([entry.title.zh, entry.title.en, entry.symptom.zh, entry.symptom.en].concat(entry.keywords).join("\n"));
+  }
+  function matches(entry) {
+    var q = normalize(query).trim();
+    if (!q) return true;
+    var hay = haystack(entry);
+    return q.split(/\s+/).every(function (token) { return hay.indexOf(token) !== -1; });
+  }
+  function text(bilingual) { return bilingual[lang]; }
+  function el(tag, className, content) {
+    var node = document.createElement(tag);
+    if (className) node.className = className;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  }
+
+  function renderStaticCopy() {
+    var copy = COPY[lang];
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    document.getElementById("title").textContent = copy.title;
+    document.getElementById("subtitle").textContent = copy.subtitle;
+    document.getElementById("dataNote").textContent = copy.dataNote;
+    var input = document.getElementById("q");
+    input.placeholder = copy.searchPlaceholder;
+    input.setAttribute("aria-label", copy.searchLabel);
+    document.getElementById("clear").textContent = copy.clear;
+    document.getElementById("searchNote").textContent = copy.searchNote;
+    document.getElementById("emptyTitle").textContent = copy.emptyTitle;
+    document.getElementById("emptyHint").textContent = copy.emptyHint;
+    document.getElementById("disclosure").textContent = copy.disclosure;
+    document.getElementById("footerNote").textContent = copy.footer;
+    document.getElementById("btn-zh").setAttribute("aria-pressed", lang === "zh" ? "true" : "false");
+    document.getElementById("btn-en").setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+  }
+
+  function renderList() {
+    var copy = COPY[lang];
+    var visible = DATA.filter(matches);
+    var countNode = document.getElementById("count");
+    var emptyNode = document.getElementById("empty");
+    var container = document.getElementById("groups");
+    container.textContent = "";
+    var searching = query.trim().length > 0;
+    countNode.hidden = !searching;
+    emptyNode.hidden = !(searching && visible.length === 0);
+    if (searching) countNode.textContent = copy.count.replace("{count}", String(visible.length));
+
+    GROUPS.forEach(function (group) {
+      var groupEntries = visible.filter(function (entry) { return entry.group === group.id; });
+      if (searching && groupEntries.length === 0) return;
+      container.appendChild(el("h2", "group", text(group)));
+      container.appendChild(el("p", "group-desc", text(group)));
+      groupEntries.forEach(function (entry) {
+        var details = el("details", "entry");
+        var summary = el("summary");
+        summary.appendChild(el("strong", null, text(entry.title)));
+        summary.appendChild(el("span", "symptom", text(entry.symptom)));
+        details.appendChild(summary);
+
+        var body = el("div", "entry-body");
+        var symptomBlock = el("h3", null, SECTIONS.symptom[lang]);
+        body.appendChild(symptomBlock);
+        text(entry.detail.symptom).split("\n").forEach(function (paragraph) {
+          body.appendChild(el("p", null, paragraph));
+        });
+
+        var orderedBlocks = [
+          [SECTIONS.causes, entry.detail.causes],
+          [SECTIONS.diagnosis, entry.detail.diagnosis],
+          [SECTIONS.freeFix, entry.detail.freeFix]
+        ];
+        orderedBlocks.forEach(function (block) {
+          body.appendChild(el("h3", null, block[0]));
+          var list = el("ol");
+          block[1][lang].forEach(function (item) { list.appendChild(el("li", null, item)); });
+          body.appendChild(list);
+        });
+
+        body.appendChild(el("h3", null, SECTIONS.newCertificate[lang]));
+        text(entry.detail.newCertificate).split("\n").forEach(function (paragraph) {
+          body.appendChild(el("p", null, paragraph));
+        });
+
+        body.appendChild(el("h3", null, SECTIONS.verified[lang]));
+        body.appendChild(el("p", null, text(entry.detail.verifiedNote)));
+
+        body.appendChild(el("h3", null, SECTIONS.relatedHelp[lang]));
+        var helpList = el("ul", "links");
+        entry.helpLinks[lang].forEach(function (href) {
+          var link = el("a", null, href.replace(/^https?:\/\//, ""));
+          link.href = href;
+          helpList.appendChild(el("li", null)).appendChild(link);
+        });
+        body.appendChild(helpList);
+
+        body.appendChild(el("h3", null, SECTIONS.sources[lang]));
+        var sourceList = el("ul", "links");
+        entry.sources.forEach(function (source) {
+          var link = el("a", null, source.title);
+          link.href = source.url;
+          sourceList.appendChild(el("li", null)).appendChild(link);
+        });
+        body.appendChild(sourceList);
+
+        details.appendChild(body);
+        container.appendChild(details);
+      });
+    });
+  }
+
+  document.getElementById("btn-zh").addEventListener("click", function () { lang = "zh"; renderStaticCopy(); renderList(); });
+  document.getElementById("btn-en").addEventListener("click", function () { lang = "en"; renderStaticCopy(); renderList(); });
+  document.getElementById("q").addEventListener("input", function (event) { query = event.target.value; renderList(); });
+  document.getElementById("clear").addEventListener("click", function () {
+    query = "";
+    document.getElementById("q").value = "";
+    renderList();
+  });
+
+  renderStaticCopy();
+  renderList();
+})();
+</script>
+</body>
+</html>
